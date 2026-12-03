@@ -1,0 +1,4 @@
+# vCard requires CRLF line endings; keep git from touching or flagging them.
+*.vcf -text -whitespace
+# Apple's Wallet badge, used unmodified as Apple requires.
+add-to-apple-wallet.svg -whitespace

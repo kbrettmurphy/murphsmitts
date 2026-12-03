@@ -1,0 +1,191 @@
+<!doctype html>
+<!--
+  Digital business card: murphsmitts.com/card (the Wallet pass QR code opens this page).
+  Standalone on purpose: no site header/footer and no global stylesheet; all styles are below.
+
+  Files beside it:
+    murphs-mitts.vcf       "Save contact" (vCard 3.0, saved as a company contact, logo as photo)
+    murphs-mitts.pkpass    Apple Wallet pass, signed. Built in the portfolio repo with
+                           `npm run wallet:pass mitts` (that's where the signing certificate
+                           setup lives), which writes it straight into this folder.
+    share.jpg              Link preview image
+    add-to-apple-wallet.svg  Apple's official badge, unmodified
+
+  Keep this URL working: every pass already in someone's Wallet points here.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Murph’s Mitt Maintenance · Contact card</title>
+  <meta name="description" content="Veteran-owned baseball glove relacing, repair, and restoration in Surf City, NC, with mail-in service nationwide." />
+  <link rel="canonical" href="https://murphsmitts.com/card/" />
+  <meta name="theme-color" content="#012949" />
+  <meta property="og:site_name" content="Murph’s Mitt Maintenance" />
+  <meta property="og:title" content="Murph’s Mitt Maintenance · Contact card" />
+  <meta property="og:description" content="Veteran-owned baseball glove relacing, repair, and restoration in Surf City, NC, with mail-in service nationwide." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://murphsmitts.com/card/" />
+  <meta property="og:image" content="https://murphsmitts.com/card/share.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Murph’s Mitt Maintenance · Save our contact" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Murph’s Mitt Maintenance · Contact card" />
+  <meta name="twitter:description" content="Veteran-owned baseball glove relacing, repair, and restoration in Surf City, NC, with mail-in service nationwide." />
+  <meta name="twitter:image" content="https://murphsmitts.com/card/share.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" href="/assets/img/favicon/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="96x96" href="/assets/img/favicon/favicon-96x96.png">
+  <link rel="apple-touch-icon" href="/assets/img/favicon/apple-touch-icon.png">
+  <style>
+    /* Colors sampled from the logo. */
+    :root { --navy: #012949; --cream: #dacab1; --ink: #f4ecdf; --red: #921a24; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--navy); }
+    body {
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 16px;
+      color: var(--cream);
+      font-family: Montserrat, system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      background-image:
+        radial-gradient(circle at 50% 0%, rgb(218 202 177 / 0.12), transparent 55%),
+        radial-gradient(circle at 100% 100%, rgb(146 26 36 / 0.35), transparent 50%);
+      background-attachment: fixed;
+    }
+    a { color: inherit; }
+    .card {
+      position: relative;
+      width: 100%;
+      max-width: 26rem;
+      padding: 32px 24px;
+      border-radius: 2rem;
+      border: 1px solid rgb(218 202 177 / 0.15);
+      background: rgb(10 31 54 / 0.8);
+      box-shadow: 0 40px 80px -30px rgb(0 0 0 / 0.8);
+      text-align: center;
+    }
+    /* Stitching, like the lacing on a glove. */
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border: 2px dashed rgb(146 26 36 / 0.8);
+      border-radius: 1.6rem;
+      pointer-events: none;
+    }
+    .card > * { position: relative; }
+    .logo { display: block; width: 144px; height: 144px; margin: 0 auto; filter: drop-shadow(0 18px 30px rgb(0 0 0 / 0.45)); }
+    h1 { margin: 24px 0 0; color: var(--ink); font-size: 2rem; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; }
+    .tagline { margin: 12px 0 0; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; }
+    .where { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 0.875rem; color: rgb(218 202 177 / 0.75); }
+    .summary { margin: 16px 0 0; font-size: 0.94rem; line-height: 1.65; color: rgb(218 202 177 / 0.82); }
+    svg { flex: none; }
+    .save {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      height: 56px;
+      margin-top: 28px;
+      border-radius: 999px;
+      background: var(--cream);
+      color: var(--navy);
+      font-weight: 700;
+      font-size: 1rem;
+      text-decoration: none;
+      transition: filter 0.15s;
+    }
+    .save:hover { filter: brightness(1.05); }
+    .links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+    .links a {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 4.75rem;
+      padding: 12px 8px;
+      border-radius: 1rem;
+      border: 1px solid rgb(218 202 177 / 0.15);
+      background: rgb(218 202 177 / 0.06);
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .links a:hover { background: rgb(218 202 177 / 0.12); border-color: rgb(218 202 177 / 0.35); }
+    .handle { margin: 16px 0 0; font-size: 0.78rem; color: rgb(218 202 177 / 0.7); }
+    .wallet { display: block; width: fit-content; margin: 16px auto 0; border-radius: 0.55rem; }
+    .wallet img { display: block; height: 51px; width: auto; }
+    .home { display: inline-flex; align-items: center; gap: 4px; margin-top: 24px; font-size: 0.78rem; color: rgb(218 202 177 / 0.7); text-decoration: none; }
+    .home:hover { color: var(--cream); }
+    a:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <main class="card" aria-labelledby="card-name">
+    <img class="logo" src="/assets/img/logo.png" width="144" height="144" alt="Murph’s Mitt Maintenance logo" />
+
+    <h1 id="card-name">Murph’s Mitt Maintenance</h1>
+    <p class="tagline">Glove Relacing &amp; Restoration</p>
+    <p class="where">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+      Surf City, NC
+    </p>
+    <p class="summary">Veteran-owned baseball glove relacing, repair, and restoration in Surf City, NC, with mail-in service nationwide.</p>
+
+    <!-- Plain link: iOS Safari opens the "Create New Contact" sheet; Android offers to import. -->
+    <a class="save" href="/card/murphs-mitts.vcf">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
+      Save contact
+    </a>
+
+    <ul class="links">
+      <li><a href="/">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+        Website</a></li>
+      <li><a href="tel:+12143561233">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        Call</a></li>
+      <li><a href="mailto:hello@murphsmitts.com">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+        Email</a></li>
+      <li><a href="https://www.instagram.com/murphsmitts" target="_blank" rel="noopener noreferrer">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.25"/><circle cx="17.6" cy="6.4" r="1.1" fill="currentColor" stroke="none"/></svg>
+        Instagram<span class="sr-only"> (opens in a new tab)</span></a></li>
+      <li><a href="https://www.tiktok.com/@murphsmitts" target="_blank" rel="noopener noreferrer">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg>
+        TikTok<span class="sr-only"> (opens in a new tab)</span></a></li>
+      <li><a href="https://www.facebook.com/murphsmitts" target="_blank" rel="noopener noreferrer">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+        Facebook<span class="sr-only"> (opens in a new tab)</span></a></li>
+    </ul>
+
+    <p class="handle">@murphsmitts on every social</p>
+
+    <!-- Must stay a plain link (no download attribute): Safari opens .pkpass files in the Add to Wallet sheet. -->
+    <a class="wallet" id="wallet" href="/card/murphs-mitts.pkpass">
+      <img src="/card/add-to-apple-wallet.svg" width="161" height="51" alt="Add to Apple Wallet" />
+    </a>
+  </main>
+
+  <a class="home" href="/">
+    murphsmitts.com
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+  </a>
+
+  <script>
+    // Wallet passes only open on Apple devices; don't offer Android a file it can't use.
+    if (/android/i.test(navigator.userAgent)) document.getElementById("wallet").remove();
+  </script>
+</body>
+</html>
