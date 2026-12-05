@@ -6496,12 +6496,12 @@ function renderLaborSessionRows(sessions) {
         <div class="labor-session-row" data-labor-session-row="${escapeAttr(session.id)}">
           <div class="labor-session-main">
             <strong>${escapeHtml(session.phase || "Work")}</strong>
-            <span class="labor-session-duration">${escapeHtml(formatLaborDuration(session.durationMinutes))}</span>
           </div>
           <div class="labor-session-meta muted">
             <span>${escapeHtml(formatLaborDateTime(session.startedAt))}</span>
             ${session.notes ? `<span class="labor-session-notes">${escapeHtml(session.notes)}</span>` : ""}
           </div>
+          <span class="labor-session-duration">${escapeHtml(formatLaborDuration(session.durationMinutes))}</span>
           <button type="button" class="secondary labor-session-edit-btn" data-labor-edit="${escapeAttr(session.id)}">Edit</button>
           ${renderLaborSessionEditor(session)}
         </div>
