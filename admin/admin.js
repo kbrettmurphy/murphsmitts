@@ -1804,6 +1804,15 @@ function demoApi(body) {
     }
     case "updateLaborSessionNotes":
       return demoResult();
+    case "updateLaborSession": {
+      const s = store.sessions.find((x) => x.id === body.sessionId);
+      if (s) {
+        s.durationMinutes = Number(body.durationMinutes) || 0;
+        if (body.phase) s.phase = body.phase;
+        s.notes = body.notes || null;
+      }
+      return demoResult();
+    }
 
     case "listOrdersWithActivity":
       return demoResult({
@@ -6484,21 +6493,114 @@ function renderLaborSessionRows(sessions) {
       ${completed
         .map(
           (session) => `
-        <div class="labor-session-row">
+        <div class="labor-session-row" data-labor-session-row="${escapeAttr(session.id)}">
           <div class="labor-session-main">
             <strong>${escapeHtml(session.phase || "Work")}</strong>
-            <span class="labor-session-duration">${escapeHtml(formatLaborDuration(session.durationMinutes))}</span>
+            <span class="labor-session-main-end">
+              <span class="labor-session-duration">${escapeHtml(formatLaborDuration(session.durationMinutes))}</span>
+              <button type="button" class="secondary" data-labor-edit="${escapeAttr(session.id)}">Edit</button>
+            </span>
           </div>
           <div class="labor-session-meta muted">
             <span>${escapeHtml(formatLaborDateTime(session.startedAt))}</span>
             ${session.notes ? `<span class="labor-session-notes">${escapeHtml(session.notes)}</span>` : ""}
           </div>
+          ${renderLaborSessionEditor(session)}
         </div>
       `,
         )
         .join("")}
     </div>
   `;
+}
+
+/* Inline editor for a STOPPED session: phase, logged time (h + m), notes.
+   Only durationMinutes changes server-side; start/end timestamps stay. */
+function renderLaborSessionEditor(session) {
+  const total = Math.max(0, Math.round(Number(session.durationMinutes) || 0));
+  const id = escapeAttr(session.id);
+  return `
+    <div class="labor-session-edit" data-labor-editor="${id}" hidden>
+      <div class="labor-session-edit-grid">
+        <label class="labor-session-edit-field labor-session-edit-phase">
+          <span class="labor-timer-label">Phase</span>
+          <select class="labor-timer-select" data-labor-edit-phase>
+            ${renderLaborPhaseOptions(session.phase || "")}
+          </select>
+        </label>
+        <label class="labor-session-edit-field">
+          <span class="labor-timer-label">Hours</span>
+          <input class="labor-session-edit-input" type="number" inputmode="numeric" min="0" max="24" step="1" value="${Math.floor(total / 60)}" data-labor-edit-hours />
+        </label>
+        <label class="labor-session-edit-field">
+          <span class="labor-timer-label">Minutes</span>
+          <input class="labor-session-edit-input" type="number" inputmode="numeric" min="0" max="59" step="1" value="${total % 60}" data-labor-edit-minutes />
+        </label>
+      </div>
+      <label class="labor-session-edit-field">
+        <span class="labor-timer-label">Notes</span>
+        <input class="labor-session-edit-input" type="text" value="${escapeAttr(session.notes || "")}" placeholder="Optional" data-labor-edit-notes />
+      </label>
+      <div class="labor-session-edit-actions">
+        <button type="button" class="secondary" data-labor-edit-cancel="${id}">Cancel</button>
+        <button type="button" class="secondary" data-labor-edit-save="${id}">Save</button>
+      </div>
+    </div>
+  `;
+}
+
+function toggleLaborSessionEditor(sessionId, open) {
+  const row = document.querySelector(
+    `[data-labor-session-row="${CSS.escape(sessionId)}"]`,
+  );
+  const editor = row?.querySelector("[data-labor-editor]");
+  if (!editor) return;
+  editor.hidden = !open;
+  row.classList.toggle("is-editing", open);
+}
+
+async function handleLaborSessionEditSave(orderNumber, sessionId, saveBtn) {
+  const row = document.querySelector(
+    `[data-labor-session-row="${CSS.escape(sessionId)}"]`,
+  );
+  if (!row) return;
+  const hours = Number(row.querySelector("[data-labor-edit-hours]")?.value || 0);
+  const minutes = Number(
+    row.querySelector("[data-labor-edit-minutes]")?.value || 0,
+  );
+  const durationMinutes = hours * 60 + minutes;
+  if (
+    !Number.isFinite(durationMinutes) ||
+    hours < 0 ||
+    minutes < 0 ||
+    durationMinutes > 24 * 60
+  ) {
+    await loadLaborSessions(orderNumber, {
+      preserveError: "Enter a time between 0 and 24 hours.",
+    });
+    return;
+  }
+  if (saveBtn) saveBtn.disabled = true;
+  try {
+    await postJson(
+      {
+        action: "updateLaborSession",
+        sessionId,
+        durationMinutes,
+        phase: row.querySelector("[data-labor-edit-phase]")?.value || "",
+        notes: row.querySelector("[data-labor-edit-notes]")?.value || "",
+      },
+      true,
+    );
+    /* Edited minutes feed Money/promise math — refetch the summary. */
+    moneyLaborSummaryCache = null;
+    warmLaborSummaryCache();
+    await loadLaborSessions(orderNumber);
+  } catch (err) {
+    await loadLaborSessions(orderNumber, {
+      preserveError: err?.message || "Labor session could not be updated.",
+    });
+  }
 }
 
 function renderLaborTimerPanel(sessions, { error = "" } = {}) {
@@ -6873,6 +6975,39 @@ function ensureLaborTimerDelegation() {
       const sessionId = resumeBtn.dataset.sessionId;
       if (!orderNumber || !sessionId) return;
       handleLaborTimerResume(orderNumber, sessionId);
+      return;
+    }
+
+    const editBtn = e.target.closest("[data-labor-edit]");
+    if (editBtn) {
+      e.preventDefault();
+      toggleLaborSessionEditor(editBtn.dataset.laborEdit, true);
+      return;
+    }
+
+    const editCancelBtn = e.target.closest("[data-labor-edit-cancel]");
+    if (editCancelBtn) {
+      e.preventDefault();
+      const orderNumber =
+        document.getElementById("laborTimerPanel")?.dataset.orderNumber ||
+        currentOrder?.orderNumber;
+      /* Re-render to discard unsaved edits. */
+      if (orderNumber) loadLaborSessions(orderNumber);
+      return;
+    }
+
+    const editSaveBtn = e.target.closest("[data-labor-edit-save]");
+    if (editSaveBtn) {
+      e.preventDefault();
+      const orderNumber =
+        document.getElementById("laborTimerPanel")?.dataset.orderNumber ||
+        currentOrder?.orderNumber;
+      if (!orderNumber) return;
+      handleLaborSessionEditSave(
+        orderNumber,
+        editSaveBtn.dataset.laborEditSave,
+        editSaveBtn,
+      );
       return;
     }
 

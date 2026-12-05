@@ -236,6 +236,10 @@ const ACTIONS = {
     auth: "session", demo: "deny", handler: handleUpdateLaborSessionNotes,
     effects: ["db:order_labor_sessions:read", "db:order_labor_sessions:write"], bindings: { required: ["CORE"], optional: [] }
   },
+  updateLaborSession: {
+    auth: "session", demo: "deny", handler: handleUpdateLaborSession,
+    effects: ["db:order_labor_sessions:read", "db:order_labor_sessions:write"], bindings: { required: ["CORE"], optional: [] }
+  },
   getBenchFocus: {
     auth: "session", demo: "deny", handler: handleGetBenchFocus,
     effects: ["db:bench_work_sessions:read", "db:order_labor_sessions:read"], bindings: { required: ["CORE"], optional: [] }
@@ -1000,6 +1004,36 @@ async function handleResumeLaborSession({ env, body, jsonHeaders }) {
     return json({
       ok: false,
       error: result.error || "Labor session could not be resumed.",
+      details: result.details
+    }, 200, jsonHeaders);
+  }
+  return json({ ok: true, session: result.session }, 200, jsonHeaders);
+}
+
+/* Manual correction of a STOPPED labor session (phase, logged minutes, notes).
+   Only duration_minutes is edited — started_at/ended_at stay as recorded so
+   period bucketing (ended_at) is unchanged. Open sessions are timer-owned. */
+async function handleUpdateLaborSession({ env, body, jsonHeaders }) {
+  const sessionId = cleanText(body.sessionId);
+  if (!sessionId) return json({ ok: false, error: "Missing sessionId." }, 200, jsonHeaders);
+  const durationMinutes = Number(body.durationMinutes);
+  if (!Number.isFinite(durationMinutes) || durationMinutes < 0 || durationMinutes > 24 * 60) {
+    return json({ ok: false, error: "Invalid duration." }, 200, jsonHeaders);
+  }
+  const phase = cleanText(body.phase);
+  if (phase && !isValidLaborPhase(phase)) {
+    return json({ ok: false, error: "Invalid labor phase." }, 200, jsonHeaders);
+  }
+  const result = await updateStoppedLaborSession(env, {
+    sessionId,
+    durationMinutes: Math.round(durationMinutes * 100) / 100,
+    phase: phase || null,
+    notes: body.notes
+  });
+  if (!result.ok) {
+    return json({
+      ok: false,
+      error: result.error || "Labor session could not be updated.",
       details: result.details
     }, 200, jsonHeaders);
   }
@@ -3683,6 +3717,37 @@ async function resumeLaborSession(env, { sessionId, notes }) {
     ok: true,
     session: mapLaborSessionFromDb(updated)
   };
+}
+
+async function updateStoppedLaborSession(env, { sessionId, durationMinutes, phase, notes }) {
+  const existing = await fetchLaborSessionById(env, sessionId);
+  if (!existing.ok) return existing;
+  const row = existing.data;
+  if (!row) return { ok: false, error: "Labor session not found." };
+  if (!row.ended_at) {
+    return { ok: false, error: "Stop this timer before editing its time." };
+  }
+
+  const patch = {
+    duration_minutes: durationMinutes,
+    updated_at: new Date().toISOString()
+  };
+  if (phase) patch.phase = phase;
+  if (notes !== undefined && notes !== null) patch.notes = cleanText(notes) || null;
+
+  const resp = await supabaseFetch(
+    env,
+    `/rest/v1/order_labor_sessions?id=eq.${encodeURIComponent(sessionId)}`,
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(patch)
+    }
+  );
+  if (!resp.ok) return resp;
+
+  const updated = Array.isArray(resp.data) ? resp.data[0] : resp.data;
+  return { ok: true, session: mapLaborSessionFromDb(updated) };
 }
 
 async function updateLaborSessionNotes(env, { sessionId, notes }) {

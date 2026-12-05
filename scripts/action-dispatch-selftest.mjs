@@ -2266,7 +2266,7 @@ const stageEightActions = [
   "savePushSubscription", "sendTestPush", "markMessagesRead", "deleteMessage",
   "deleteMessageThread", "createInventoryItem", "updateInventoryItem",
   "startLaborSession", "stopLaborSession", "pauseLaborSession",
-  "resumeLaborSession", "updateLaborSessionNotes", "createExpense",
+  "resumeLaborSession", "updateLaborSessionNotes", "updateLaborSession", "createExpense",
   "deleteExpense", "saveShopSettings", "createSaleGlove",
   "updateSaleGlove", "deleteSaleGlove"
 ];
@@ -2393,7 +2393,8 @@ await test("labor mutation handlers preserve validation before helper I/O", asyn
   });
   deepEqual(invalidPhase.json, { ok: false, error: "Invalid labor phase." });
   for (const action of [
-    "stopLaborSession", "pauseLaborSession", "resumeLaborSession", "updateLaborSessionNotes"
+    "stopLaborSession", "pauseLaborSession", "resumeLaborSession", "updateLaborSessionNotes",
+    "updateLaborSession"
   ]) {
     const result = await invoke({ body: { action, _token: owner } });
     deepEqual(result.json, { ok: false, error: "Missing sessionId." }, action);
@@ -3441,6 +3442,7 @@ await test("all production actions are registry-backed with no legacy chain", as
     "pauseLaborSession",
     "resumeLaborSession",
     "updateLaborSessionNotes",
+    "updateLaborSession",
     "getBenchFocus",
     "startBenchWork",
     "resumePausedLaborForBench",
@@ -3532,6 +3534,7 @@ await test("all production actions are registry-backed with no legacy chain", as
     ["pauseLaborSession", "deny"],
     ["resumeLaborSession", "deny"],
     ["updateLaborSessionNotes", "deny"],
+    ["updateLaborSession", "deny"],
     ["getBenchFocus", "deny"],
     ["startBenchWork", "deny"],
     ["resumePausedLaborForBench", "deny"],
@@ -3595,7 +3598,7 @@ await test("all production actions are registry-backed with no legacy chain", as
   }
 
   deepEqual(registryActions, expectedRegistryActions);
-  equal(registryActions.length, 89);
+  equal(registryActions.length, 90);
   const registeredHandlers = [];
   for (const entry of registryEntries) {
     ok(/\bauth\s*:/.test(entry.source), `${entry.action} has auth metadata`);
@@ -3650,7 +3653,7 @@ await test("all production actions are registry-backed with no legacy chain", as
           "savePushSubscription", "sendTestPush", "markMessagesRead", "deleteMessage",
           "deleteMessageThread", "createInventoryItem", "updateInventoryItem",
           "startLaborSession", "stopLaborSession", "pauseLaborSession",
-          "resumeLaborSession", "updateLaborSessionNotes", "createExpense",
+          "resumeLaborSession", "updateLaborSessionNotes", "updateLaborSession", "createExpense",
           "getBenchFocus", "startBenchWork",
           "resumePausedLaborForBench",
           "resumeLaborWithNewBenchWork",
@@ -3807,7 +3810,7 @@ await test("all production actions are registry-backed with no legacy chain", as
   deepEqual([...legacyCounts.entries()].filter(([, count]) => count !== 1), []);
   deepEqual(
     [...registryActions, ...legacyActions].sort(),
-    [...plannedActions, "getBenchFocus", "startBenchWork", "resumePausedLaborForBench", "resumeLaborWithNewBenchWork", "snoozeBenchReminder", "endBenchWork", "resolveBenchWork", "sendCombinedBill", "setGalleryPhotoGroup", "listCustomerReviews", "importCustomerReviews", "updateCustomerReview", "deleteCustomerReview"].sort()
+    [...plannedActions, "getBenchFocus", "startBenchWork", "resumePausedLaborForBench", "resumeLaborWithNewBenchWork", "snoozeBenchReminder", "endBenchWork", "resolveBenchWork", "sendCombinedBill", "setGalleryPhotoGroup", "listCustomerReviews", "importCustomerReviews", "updateCustomerReview", "deleteCustomerReview", "updateLaborSession"].sort()
   );
 });
 
