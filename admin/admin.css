@@ -9032,16 +9032,31 @@ html.admin-booting.admin-boot-done .admin-boot-screen{
 }
 
 /* ==== Labor Timer: edit stopped session (scoped to .labor-session-*) ==== */
-.labor-session-main-end{
-  display:inline-flex;
-  align-items:center;
-  gap:8px;
-  flex:0 0 auto;
+/* Row = [name / date] [time] [Edit]; time and Edit are vertically centered
+   across both text lines so the button never adds height or misaligns. */
+.labor-session-row{
+  grid-template-columns:minmax(0,1fr) auto auto;
+  column-gap:10px;
 }
-.labor-session-row.is-editing [data-labor-edit]{
+.labor-session-row > .labor-session-main,
+.labor-session-row > .labor-session-meta{
+  grid-column:1;
+}
+.labor-session-row > .labor-session-duration{
+  grid-column:2;
+  grid-row:1 / span 2;
+  align-self:center;
+}
+.labor-session-row > .labor-session-edit-btn{
+  grid-column:3;
+  grid-row:1 / span 2;
+  align-self:center;
+}
+.labor-session-row.is-editing > .labor-session-edit-btn{
   display:none;
 }
 .labor-session-edit{
+  grid-column:1 / -1;
   display:grid;
   gap:8px;
   margin-top:6px;
