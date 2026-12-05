@@ -9030,3 +9030,65 @@ html.admin-booting.admin-boot-done .admin-boot-screen{
 .order-gallery-upload-fields .gallery-hide-upload-row{
   margin-top:3px;
 }
+
+/* ==== Labor Timer: edit stopped session (scoped to .labor-session-*) ==== */
+.labor-session-main-end{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  flex:0 0 auto;
+}
+.labor-session-row.is-editing [data-labor-edit]{
+  display:none;
+}
+.labor-session-edit{
+  display:grid;
+  gap:8px;
+  margin-top:6px;
+  padding-top:8px;
+  border-top:1px solid rgba(9,47,77,.08);
+  min-width:0;
+}
+.labor-session-edit[hidden]{
+  display:none;
+}
+.labor-session-edit-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 72px 72px;
+  gap:8px;
+  min-width:0;
+}
+.labor-session-edit-field{
+  display:grid;
+  gap:4px;
+  min-width:0;
+}
+.labor-session-edit-input{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  height:32px;
+  min-height:32px;
+  padding:0 10px;
+  border:1px solid rgba(9,47,77,.14);
+  border-radius:10px;
+  background:#fffaf3;
+  color:var(--navy);
+  font-size:.8rem;
+  line-height:1.2;
+  font-variant-numeric:tabular-nums;
+}
+.labor-session-edit-actions{
+  display:flex;
+  justify-content:flex-end;
+  gap:8px;
+}
+@media (max-width:420px){
+  .labor-session-edit-grid{
+    grid-template-columns:1fr 1fr;
+  }
+  .labor-session-edit-phase{
+    grid-column:1 / -1;
+  }
+}
+/* ==== /Labor Timer edit ==== */
