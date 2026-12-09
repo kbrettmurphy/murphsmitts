@@ -2735,3 +2735,362 @@ h1.mm-section-title{ font-size: clamp(30px, 4.4vw, 44px); }
   #serviceRequestForm .service-submit-bar .turnaround-expectation{ max-width: none; }
   #serviceRequestForm .service-submit-bar .btn-primary{ width: 100%; min-height: 44px; }
 }
+
+/* ==========================================================================
+   Site motion (assets/js/fx.js + View Transitions)
+   Scoped to .fx-on (set by fx.js only when reduced motion is off) and fx-*
+   classes. Nothing here applies when JS is off or reduced motion is on.
+   ========================================================================== */
+
+/* Page-to-page cross-fade (Chrome/Edge, Safari 18.2+; others load normally).
+   Kept short and simple; the page's own reveals supply the motion. */
+@view-transition { navigation: auto; }
+.site-header{ view-transition-name: mm-site-header; }
+::view-transition-old(root){ animation: mm-vt-fade .12s ease both reverse; }
+::view-transition-new(root){ animation: mm-vt-fade .2s ease both; }
+@keyframes mm-vt-fade{ from{ opacity: 0; } }
+@media (prefers-reduced-motion: reduce){
+  @view-transition { navigation: none; }
+}
+
+/* Lenis (from lenis.css 1.3.27) */
+html.lenis, html.lenis body{ height: auto; }
+html.lenis{ scroll-behavior: auto; }
+.lenis:not(.lenis-autoToggle).lenis-stopped{ overflow: clip; }
+.lenis [data-lenis-prevent]{ overscroll-behavior: contain; }
+.lenis.lenis-smooth iframe{ pointer-events: none; }
+
+/* Scroll progress hairline */
+.fx-progress{
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 101;
+  height: 2px;
+  background: var(--navy);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  pointer-events: none;
+  transition: opacity .3s ease;
+  view-transition-name: mm-fx-progress;
+}
+
+/* Scroll reveals. The list must match REVEAL in assets/js/fx.js. Hidden from
+   first paint; fx.js adds .is-in to animate, then .fx-done to settle. */
+.fx-on :is(
+  .mm-section-intro,
+  .home-trust-cue,
+  .home-latest-article-row,
+  .home-newsletter-copy,
+  .home-trust-panel > div,
+  .home-service-item,
+  .home-actions,
+  .gallery-strip,
+  .reviews-grid,
+  .mm-final-actions,
+  .service-item,
+  .process-review-item,
+  .relacing-info-item,
+  .relacing-faq-item,
+  .care-index-item,
+  .about-photo,
+  .about-story
+):not(.fx-done, .hero *, form *, .track-timeline *, .lightbox *){
+  opacity: 0;
+  transform: translate3d(0, 26px, 0);
+  filter: blur(5px);
+}
+.fx-on :is(
+  .mm-section-intro,
+  .home-trust-cue,
+  .home-latest-article-row,
+  .home-newsletter-copy,
+  .home-trust-panel > div,
+  .home-service-item,
+  .home-actions,
+  .gallery-strip,
+  .reviews-grid,
+  .mm-final-actions,
+  .service-item,
+  .process-review-item,
+  .relacing-info-item,
+  .relacing-faq-item,
+  .care-index-item,
+  .about-photo,
+  .about-story
+).is-in:not(.fx-done){
+  opacity: 1;
+  transform: none;
+  filter: blur(0);
+  transition: opacity .9s cubic-bezier(.22,1,.36,1),
+              transform .9s cubic-bezier(.22,1,.36,1),
+              filter .9s cubic-bezier(.22,1,.36,1);
+}
+
+/* Homepage hero intro */
+.fx-on body.home .hero .fx-word{
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: .12em;
+  margin-bottom: -.12em;
+}
+.fx-on body.home .hero .fx-word > span{
+  display: inline-block;
+  animation: mm-word-up .95s cubic-bezier(.22,1,.36,1) both;
+  animation-delay: calc(.1s + var(--i, 0) * .07s);
+}
+.fx-on body.home .hero .mm-eyebrow{ animation: mm-rise .8s cubic-bezier(.22,1,.36,1) both; }
+.fx-on body.home .hero .hero-content > p:not(.mm-eyebrow){ animation: mm-rise .9s .4s cubic-bezier(.22,1,.36,1) both; }
+.fx-on body.home .hero .cta{ animation: mm-rise .9s .5s cubic-bezier(.22,1,.36,1) both; }
+.fx-on body.home .hero .hero-media{
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  animation: mm-photo-in 1.3s .45s cubic-bezier(.22,1,.36,1) both;
+}
+.fx-on body.home .hero .hero-media img{ will-change: transform; }
+@media (max-width: 900px){
+  .fx-on body.home .hero .hero-media{ border-radius: var(--radius-md); }
+}
+@keyframes mm-word-up{ from{ transform: translate3d(0, 110%, 0); } }
+@keyframes mm-rise{ from{ opacity: 0; transform: translate3d(0, 18px, 0); } }
+@keyframes mm-photo-in{
+  from{ opacity: 0; transform: translate3d(0, 40px, 0); clip-path: inset(6% 4% round var(--radius-lg)); }
+  to{ clip-path: inset(0 round 0); }
+}
+
+/* Magnetic CTA: the transform is driven by JS, so don't ease it twice. */
+.fx-magnetic{
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease;
+  will-change: transform;
+}
+
+/* Homepage "How it works": stacking cards. Card 1 sits alone on the deck;
+   as the section scrolls up the screen, cards 2 and 3 rise out from under
+   its bottom edge and land on top, and the ones beneath shrink and dim. The
+   deck is its natural height (no pinning, no gap). fx.js drives transform +
+   --fx-depth.
+   Gated on .fx-on, so reduced motion keeps the original 3-column grid. */
+.fx-on body.home .home-process-grid{
+  display: grid;
+  grid-template-columns: 1fr;
+  /* Cards waiting below are hidden; they fade in through a soft band just
+     under the deck's bottom edge. The box is grown by padding (cancelled by
+     negative margin) so card shadows aren't cut off at the sides. */
+  max-width: calc(760px + 80px);
+  padding: 40px 40px 32px;
+  margin: -40px -40px -32px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.fx-on body.home .home-process-step{
+  grid-area: 1 / 1;      /* all cards share one cell: a deck */
+  align-self: start;     /* fx.js gives every card the tallest card's height */
+  display: grid;         /* the inner card fills that height */
+  position: relative;    /* later cards paint over earlier ones */
+  transform-origin: 50% 0;
+  will-change: transform;
+}
+.fx-on body.home .home-process-step:nth-child(2){ margin-top: 16px; }
+.fx-on body.home .home-process-step:nth-child(3){ margin-top: 32px; }
+.fx-on body.home .home-process-step > div{
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr;
+  column-gap: 24px;
+  align-content: start;
+  min-height: 124px;
+  padding: 28px 30px;
+  background: var(--surface);
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 1px 2px rgba(9, 47, 77, .04), 0 18px 40px -18px rgba(9, 47, 77, .22);
+  overflow: hidden;
+}
+/* Dim layer for cards underneath */
+.fx-on body.home .home-process-step > div::after{
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--bg-alt);
+  opacity: calc(var(--fx-depth, 0) * .45);
+  pointer-events: none;
+}
+.fx-on body.home .home-process-step span{
+  grid-row: 1 / 3;
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -.02em;
+  line-height: 1;
+  color: rgba(9, 47, 77, .18);
+  margin: 0;
+}
+.fx-on body.home .home-process-step h3{ align-self: end; margin-top: 4px; }
+@media (max-width: 900px){
+  .fx-on body.home .home-process-grid{
+    max-width: none;
+    padding-inline: 16px;    /* stay inside the 20px gutter: no page overflow */
+    margin-inline: -16px;
+  }
+  .fx-on body.home .home-process-step > div{
+    column-gap: 16px;
+    min-height: 130px;
+    padding: 22px 20px;
+    border-radius: var(--radius-md);
+  }
+  .fx-on body.home .home-process-step span{ font-size: 30px; }
+}
+
+/* Process page "From request to return": the same rising-card stack (see
+   setupStack in fx.js). Each card lands ~50px below the last so every step's
+   number and title stays readable in the finished deck. Gated on .fx-on, so
+   reduced motion keeps the original hairline list. */
+.fx-on .process-journey-list{
+  display: grid;
+  grid-template-columns: 1fr;
+  max-width: calc(720px + 80px);
+  padding: 40px 40px 32px;
+  margin: -40px -40px -32px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.fx-on .process-journey-item,
+.fx-on .process-journey-item:last-child{
+  grid-area: 1 / 1;
+  align-self: start;     /* fx.js gives every card the tallest card's height */
+  position: relative;
+  align-items: flex-start;
+  padding: 24px 28px;
+  background: var(--surface);
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 1px 2px rgba(9, 47, 77, .04), 0 18px 40px -18px rgba(9, 47, 77, .22);
+  overflow: hidden;
+  transform-origin: 50% 0;
+  will-change: transform;
+}
+.fx-on .process-journey-item:nth-child(2){ margin-top: 50px; }
+.fx-on .process-journey-item:nth-child(3){ margin-top: 100px; }
+.fx-on .process-journey-item:nth-child(4){ margin-top: 150px; }
+.fx-on .process-journey-item:nth-child(5){ margin-top: 200px; }
+.fx-on .process-journey-item::after{
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--bg-alt);
+  opacity: min(.55, calc(var(--fx-depth, 0) * .18));
+  pointer-events: none;
+}
+/* Phones: the section holds while the cards land (fx.js toggles .fx-pin
+   and sizes the spacer that follows it). */
+.fx-on .fx-pin{ position: sticky; }
+@media (max-width: 900px){
+  .fx-on .process-journey-list{
+    max-width: none;
+    padding-inline: 16px;
+    margin-inline: -16px;
+  }
+  .fx-on .process-journey-item,
+  .fx-on .process-journey-item:last-child{
+    gap: 16px;
+    padding: 18px 20px;
+    border-radius: var(--radius-md);
+  }
+  .fx-on .process-journey-item:nth-child(2){ margin-top: 46px; }
+  .fx-on .process-journey-item:nth-child(3){ margin-top: 92px; }
+  .fx-on .process-journey-item:nth-child(4){ margin-top: 138px; }
+  .fx-on .process-journey-item:nth-child(5){ margin-top: 184px; }
+}
+
+/* Photo wheel: homepage "Recent glove work" strip + Process photos (see
+   setupWheel in fx.js). Photos turn away in 3D by distance from center; the
+   edges fade out. Phones swipe and snap to center; desktop mouse scrubs by
+   cursor position, so snapping is off there (it would fight the glide). */
+/* Hidden from first paint (the <head> snippet sets .fx-on) until fx.js has
+   laid the wheel out, then faded in, so the plain strip never flashes
+   before jumping into the wheel. If fx.js never loads, .fx-on is removed and
+   the strip shows as before. */
+.fx-on .process-gallery:not(.fx-wheel),
+.fx-on #homeGalleryPreview:not(.fx-wheel){ opacity: 0; }
+.fx-on .fx-wheel{ animation: mm-wheel-in .6s cubic-bezier(.22,1,.36,1) both; }
+@keyframes mm-wheel-in{ from{ opacity: 0; transform: translate3d(0, 14px, 0); } }
+.fx-on .fx-wheel{
+  position: relative;    /* offsetLeft is measured from the strip */
+  padding-block: 12px 16px;
+  scroll-snap-type: x mandatory;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+}
+.fx-on .fx-wheel > *{
+  position: relative;
+  scroll-snap-align: center;
+  will-change: transform;
+}
+@media (max-width: 480px){
+  /* Narrower than the plain strip so neighbors peek in at the sides. */
+  .fx-on .fx-wheel .gallery-thumb,
+  .fx-on .fx-wheel .process-shot{ width: 46vw; }
+}
+@media (pointer: fine){
+  .fx-on .fx-wheel{ scroll-snap-type: none; cursor: ew-resize; }
+  .fx-on .fx-wheel .gallery-thumb{ cursor: zoom-in; }
+}
+
+/* Section sheets (see section 7 in fx.js): homepage, Services, Relacing
+   guide, About, Process. Each sheet is opaque with rounded top corners and
+   a soft top shadow so its edge reads as it slides over the one beneath.
+   The surface is a full-width layer behind the sheet, since inner pages sit
+   in a centered column. fx.js sets each sheet's sticky top and --fx-cover
+   (0 → 1) on the one being covered. Extra bottom room so each section is
+   fully seen, with air under it, before the next sheet arrives. The first
+   sheet (the homepage hero, or an inner page's intro) adds no padding, so
+   nothing on screen shifts when fx.js runs. */
+.fx-on .fx-sheet{
+  position: sticky;
+  isolation: isolate;    /* keeps the z-index:-1 surface inside the sheet */
+  display: flow-root;    /* contain section margins so the sheet covers them */
+  border-radius: 28px 28px 0 0;
+  will-change: transform;
+}
+/* Spacing only on the wrapper sheets fx.js creates, never on the homepage
+   hero itself (its own top padding is what clears the fixed header). */
+.fx-on div.fx-sheet{
+  padding-top: clamp(8px, 1.5vw, 20px);
+  padding-bottom: clamp(64px, 9vw, 128px);
+}
+.fx-on div.fx-sheet.fx-sheet-first{ padding-top: 0; }
+.fx-on .fx-sheet::before,
+.fx-on .fx-sheet::after{
+  content: "";
+  position: absolute;
+  inset: 0 min(0px, calc(50% - 50vw));   /* full width even inside a centered column */
+  border-radius: inherit;
+  pointer-events: none;
+}
+.fx-on .fx-sheet::before{
+  z-index: -1;
+  background: var(--bg);
+  box-shadow: 0 -1px 0 var(--hairline-soft), 0 -18px 40px -12px rgba(9, 47, 77, .10);
+}
+.fx-on .fx-sheet::after{
+  background: rgba(9, 47, 77, .08);
+  opacity: var(--fx-cover, 0);
+}
+.fx-on .fx-sheet.fx-sheet-first{ border-radius: 0; }
+.fx-on .fx-sheet.fx-sheet-first::before{ box-shadow: none; }
+/* Homepage: the hero stays pinned beneath the page; fill the gap above the
+   footer so it can't show through there. */
+.fx-on body.home .site-footer{
+  position: relative;
+  /* offset past the gap and spread 4px so no rounding seam lets it peek */
+  box-shadow: 0 calc(-1 * var(--section-gap) - 4px) 0 4px var(--bg);
+}
+/* Hairlines that used to separate these sections are now the sheet edges. */
+.fx-on .fx-sheets .mm-final-cta{ border-top: 0; }
+@media (max-width: 900px){
+  .fx-on .fx-sheet{ border-radius: 20px 20px 0 0; }
+}
