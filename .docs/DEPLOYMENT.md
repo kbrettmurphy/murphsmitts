@@ -118,3 +118,26 @@ Rotating `ADMIN_PIN` does not invalidate already-issued 14-day signed sessions. 
 ## Operational unknowns
 
 Cloudflare dashboard settings, branch/build configuration, custom-domain/DNS settings, Supabase RLS and Storage policies, provider webhook configuration, backups, and production migration state are external to Git and were not verified by this repository-only review.
+
+
+## Public catalogue performance preview
+
+No additional bindings, paid image transforms, or database migrations are required.
+The public Gallery overview/category, Lace Inventory and Gloves For Sale list
+responses use a named Cloudflare edge cache. Gallery expires after 30 seconds;
+lace and sale listings expire after 15 seconds; valid display manifests expire
+after 60 seconds. The public HTTP response remains no-store. Detail pages query
+the selected listing live. Authenticated MurphOS writes invalidate the related
+local catalogue keys (including the separate home-gallery cache); other Cloudflare
+locations and preview/production hosts expire independently. Never extend these
+TTLs casually: hidden/deleted photos and sold/out-of-stock status can otherwise
+be stale. Cache failure falls back to the original live source.
+
+Run `node scripts/public-catalog-cache-selftest.mjs` with the existing
+public-performance and home-gallery suites. After deployment, compare two
+successive GET requests to each preview endpoint within its TTL:
+`/api/public/gallery`, `/api/lace-inventory`, `/api/gloves-for-sale`.
+Inspect `X-Public-Catalog-Cache` (MISS then HIT) and `Server-Timing`
+(catalogue wall time). A cold category reads only that category, and a category
+opened after a warm overview reuses its cached album projection. Test a known
+listing detail separately: it should remain MISS for current sale status.

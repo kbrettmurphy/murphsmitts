@@ -3,14 +3,14 @@
    are read; never return order identifiers, descriptors or hidden paths. */
 import { listSection } from "./home-gallery.js";
 
-const SECTIONS = ["fielding-gloves", "catchers-mitts", "first-base-mitts", "custom-color-relaces", "vintage"];
+import { GALLERY_SECTIONS as SECTIONS, GALLERY_TTL, loadPublicCatalog, catalogHeaders } from "../../_lib/public-catalog-cache.js";
 const PREVIEW_COUNT = 5;
 
-function json(body, status = 200) {
+function json(body, status = 200, extra = {}) {
   return new Response(JSON.stringify(body), {status, headers: {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
-    "X-Content-Type-Options": "nosniff"
+    "X-Content-Type-Options": "nosniff", ...extra
   }});
 }
 
@@ -65,20 +65,29 @@ function albumsFor(names, section, base, links) {
   return albums.map(({ cover, photos }) => ({ cover, photos }));
 }
 
-export async function onRequestGet({env, request}) {
+export async function onRequestGet(context) {
+  const {env, request} = context;
   const category = new URL(request.url).searchParams.get("category") || "";
   if (category && !SECTIONS.includes(category)) return json({ok:false,error:"Unknown gallery category."},400);
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return json({ok:false,error:"Gallery unavailable."},503);
   const sections = category ? [category] : SECTIONS;
   try {
-    const [links, listings] = await Promise.all([
-      readLinks(env), Promise.all(sections.map(async section => [section, await listSection(env, section)]))
-    ]);
-    const base = `${env.SUPABASE_URL.replace(/\/$/, "")}/storage/v1/object/public/gallery`;
-    return json({ok:true, sections: Object.fromEntries(listings.map(([section,names]) => {
-      const albums = albumsFor(names, section, base, links);
-      return [section, { total: albums.length, albums: category ? albums : albums.slice(0,PREVIEW_COUNT) }];
-    }))});
+    // Cache the complete public album projection, not just the five covers.
+    // Opening a category after the overview can avoid all upstream requests.
+    const result = await loadPublicCatalog(context, category ? "gallery-" + category : "gallery-all", GALLERY_TTL, async () => {
+      const [links, listings] = await Promise.all([
+        readLinks(env), Promise.all(sections.map(async section => [section, await listSection(env, section)]))
+      ]);
+      const base = `${env.SUPABASE_URL.replace(/\/$/, "")}/storage/v1/object/public/gallery`;
+      return {ok:true, sections: Object.fromEntries(listings.map(([section,names]) => {
+        const albums = albumsFor(names, section, base, links);
+        return [section, {total: albums.length, albums}];
+      }))};
+    }, category ? ["gallery-all"] : []);
+    return json({ok:true, sections: Object.fromEntries(sections.map(section => {
+      const entry = result.value.sections[section];
+      return [section, {total: entry.total, albums: category ? entry.albums : entry.albums.slice(0,PREVIEW_COUNT)}];
+    }))}, 200, catalogHeaders(result));
   } catch {
     return json({ok:false,error:"Gallery is unavailable right now."},502);
   }

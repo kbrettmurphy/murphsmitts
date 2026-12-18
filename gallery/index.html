@@ -169,7 +169,8 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const cat = (new URLSearchParams(location.search).get("category") || "").trim();
       const params = sections.some(([k]) => k === cat) ? `?category=${encodeURIComponent(cat)}` : "";
-      const res = await fetch(`/api/public/gallery${params}`, {cache:"no-store"});
+      const endpoint = `/api/public/gallery${params}`;
+      const res = await (window.mmCatalogFetch ? window.mmCatalogFetch(endpoint) : fetch(endpoint, {cache:"no-store"}));
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || "Gallery failed to load.");
       galleryData = data.sections || {};

@@ -17,8 +17,16 @@ function mmStartVisibleImage(img) {
 }
 function mmLoadVisibleImages(root) {
   root.querySelectorAll("img[data-deferred-src]").forEach(img => {
-    if (mmVisibleImageObserver) mmVisibleImageObserver.observe(img);
-    else mmStartVisibleImage(img);
+    if (!mmVisibleImageObserver) { mmStartVisibleImage(img); return; }
+    const rect = img.getBoundingClientRect();
+    // Do not wait for the first intersection callback for visible tiles.
+    // Hidden/disclosure/scroll-offscreen images remain deferred.
+    if (rect.width > 0 && rect.height > 0 && rect.bottom >= 0 &&
+        rect.top <= window.innerHeight && rect.right >= 0 && rect.left <= window.innerWidth) {
+      mmStartVisibleImage(img);
+    } else {
+      mmVisibleImageObserver.observe(img);
+    }
   });
 }
 
@@ -1057,7 +1065,8 @@ function initPublicLaceInventory() {
   }
 
   async function getCustomerLaceColors() {
-    const res = await fetch("/api/lace-inventory", { cache: "no-store" });
+    const endpoint = "/api/lace-inventory";
+    const res = await (window.mmCatalogFetch ? window.mmCatalogFetch(endpoint) : fetch(endpoint, {cache:"no-store"}));
     const data = await res.json();
 
     if (!res.ok || !data.ok || !Array.isArray(data.inventory)) {

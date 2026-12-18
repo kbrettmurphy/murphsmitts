@@ -1,3 +1,4 @@
+import { invalidatePublicCatalogs } from "../_lib/public-catalog-cache.js";
 import { sendWebPushToAll } from "./_webpush.js";
 import { formatServiceDisplayPrice } from "./_pricing.js";
 import { isPreviewEnvironment } from "./_env.js";
@@ -591,7 +592,13 @@ export async function dispatchRegisteredAction(entry, ctx) {
       ctx.jsonHeaders
     );
   }
-  return entry.handler({ ...ctx, auth: authorization.auth });
+  try {
+    return await entry.handler({ ...ctx, auth: authorization.auth });
+  } finally {
+    // Failed multi-step mutations may still have changed public data.
+    // Cache maintenance must never turn a completed order mutation into an error.
+    try { await invalidatePublicCatalogs(ctx, entry.effects); } catch { /* nonfatal */ }
+  }
 }
 
 export async function onRequest(context) {

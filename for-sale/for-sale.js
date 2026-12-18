@@ -59,8 +59,9 @@
     return urls;
   }
 
-  async function fetchGloves() {
-    const resp = await fetch(API_URL);
+  async function fetchGloves(slug = "") {
+    const endpoint = API_URL + (slug ? `?slug=${encodeURIComponent(slug)}` : "");
+    const resp = await (window.mmCatalogFetch ? window.mmCatalogFetch(endpoint) : fetch(endpoint, {cache:"no-store"}));
     const data = await resp.json();
 
     if (!resp.ok || !data.ok) {
@@ -112,7 +113,7 @@
     `;
   }
 
-  function renderSaleCard(glove) {
+  function renderSaleCard(glove, index) {
     const title = String(glove.title || "Glove for sale").trim();
     const slug = String(glove.slug || "").trim();
     const href = slug ? `/for-sale/glove?slug=${encodeURIComponent(slug)}` : "/for-sale/";
@@ -138,7 +139,8 @@
                   data-sale-hover-original="${escapeHtml(hoverOriginal)}"
                   data-sale-fallback="${escapeHtml(primaryPhoto === primaryOriginal ? "" : primaryOriginal)}"
                   alt="${escapeHtml(title)}" width="480" height="480"
-                  loading="lazy"
+                  loading="${index < 3 ? "eager" : "lazy"}"
+                  ${index === 0 ? 'fetchpriority="high"' : ""}
                   decoding="async">`
               : '<div class="sale-photo-placeholder">Photo coming soon</div>'}
           </div>
@@ -304,7 +306,7 @@
     }
 
     try {
-      const gloves = await fetchGloves();
+      const gloves = await fetchGloves(slug);
       const glove = gloves.find(item => String(item.slug || "") === slug);
 
       if (!glove) {

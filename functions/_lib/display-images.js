@@ -1,3 +1,4 @@
+import { loadPublicCatalog } from "./public-catalog-cache.js";
 /* Free, pre-generated display images; never use paid render/image URLs.
    Manifest lists only the original paths with successfully uploaded variants.
    No manifest or missing entry means the public UI uses the original photo. */
@@ -17,15 +18,20 @@ function sourcePath(env, bucket, original) {
   } catch { return ""; }
 }
 
-export async function readDisplayManifest(env, bucket) {
+export async function readDisplayManifest(context, bucket) {
+  const { env } = context;
   if (!KINDS[bucket] || !env.SUPABASE_URL) return {};
   try {
-    const response = await fetch(`${env.SUPABASE_URL.replace(/\/$/, "")}/storage/v1/object/public/${bucket}/_display/v1/manifest.json`, {
-      signal: AbortSignal.timeout(1200)
+    const result = await loadPublicCatalog(context, "manifest-" + bucket, 60, async () => {
+      const response = await fetch(`${env.SUPABASE_URL.replace(/\/$/, "")}/storage/v1/object/public/${bucket}/_display/v1/manifest.json`, {
+        signal: AbortSignal.timeout(1200)
+      });
+      if (!response.ok) return {ok:false};
+      const data = await response.json();
+      if (data?.version !== 1 || !data.images || typeof data.images !== "object" || Array.isArray(data.images)) return {ok:false};
+      return {ok:true, images:data.images};
     });
-    if (!response.ok) return {};
-    const data = await response.json();
-    return data?.version === 1 && data.images && typeof data.images === "object" && !Array.isArray(data.images) ? data.images : {};
+    return result.value.ok ? result.value.images : {};
   } catch { return {}; }
 }
 

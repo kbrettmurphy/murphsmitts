@@ -25,6 +25,33 @@
   <meta name="twitter:title" content="{{ full_title | strip | escape }}">
   <meta name="twitter:description" content="{{ meta_description | escape }}">
   <meta name="twitter:image" content="{{ social_image | absolute_url }}">
+  {% if page.nav == 'gallery' or page.nav == 'services' or page.nav == 'contact' or page.nav == 'for-sale' %}
+  <!-- Start the public catalogue read during HTML parsing, before JS/DOM ready.
+       The renderer consumes this same promise; no duplicate request. -->
+  <script data-cfasync="false">
+    (function () {
+      var params = new URLSearchParams(location.search), endpoint, category, slug;
+      {% if page.nav == 'gallery' %}
+        category = (params.get("category") || "").trim();
+        endpoint = "/api/public/gallery" + (["fielding-gloves","catchers-mitts","first-base-mitts","custom-color-relaces","vintage"].includes(category) ? "?category=" + encodeURIComponent(category) : "");
+      {% elsif page.nav == 'for-sale' %}
+        slug = /\/for-sale\/glove(?:\.html)?\/?$/.test(location.pathname) ? params.get("slug") : "";
+        endpoint = "/api/gloves-for-sale" + (slug ? "?slug=" + encodeURIComponent(slug) : "");
+      {% else %}
+        endpoint = "/api/lace-inventory";
+      {% endif %}
+      var pending = fetch(endpoint, {cache:"no-store"});
+      // Attach a rejection handler now; the renderer handles the actual error.
+      pending.catch(function () {});
+      window.mmCatalogFetch = function (url) {
+        if (url === endpoint && pending) {
+          var response = pending; pending = null; return response;
+        }
+        return fetch(url, {cache:"no-store"});
+      };
+    })();
+  </script>
+  {% endif %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- Brand font is supplemental to the system UI font; do not block first paint. -->
@@ -51,7 +78,7 @@
 
   {% include footer.html %}
 
-  <script data-cfasync="false" src="{{ '/assets/js/main.js?v=36' | relative_url }}"></script>
+  <script data-cfasync="false" src="{{ '/assets/js/main.js?v=37' | relative_url }}"></script>
   <script data-cfasync="false" src="{{ '/assets/vendor/lenis/lenis.min.js' | relative_url }}"></script>
   <script data-cfasync="false" src="{{ '/assets/js/fx.js?v=2' | relative_url }}"></script>
 </body>
