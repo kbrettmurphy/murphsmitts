@@ -3124,3 +3124,33 @@ body.home #homeGalleryPreview .gallery-thumb img{ height: auto; }
     min-height: calc(46vw + 8px);
   }
 }
+
+/* Public media performance — preserve the existing display sizes while the
+   intrinsic width/height attributes reserve space for asynchronously loaded
+   images. Scoped to public pages; no MurphOS styles. */
+.process-page .process-shot-media img,
+.relacing-page .relacing-gallery img,
+.about-page .about-photo img,
+.services-page .service-certification img,
+.services-page .mm-lace-swatch img,
+.contact-page .mm-lace-swatch img,
+.gallery-page .gallery-thumb img,
+.sale-page .sale-card-img,
+.sale-detail-page .sale-slide img { height: auto; }
+
+/* Keep the footer/CTA from jumping through the viewport when async catalogue
+   content is inserted. The reservation is released on success/error. */
+.gallery-page #dynamicGallery[aria-busy="true"],
+.sale-page #saleGloveGrid[aria-busy="true"],
+.sale-detail-page #gloveDetail[aria-busy="true"] { min-height: 100vh; min-height: 100svh; }
+.gallery-page .gallery-thumb img[data-deferred-src],
+body.home #homeGalleryPreview img[data-deferred-src],
+.services-page .mm-lace-swatch img[data-deferred-src],
+.contact-page .mm-lace-swatch img[data-deferred-src],
+.sale-detail-page .sale-slide img[data-sale-src] {
+  background: var(--bg-alt);
+  color: transparent;
+}
+.services-page .mm-lace-swatch .lace-photo-unavailable,
+.contact-page .mm-lace-swatch .lace-photo-unavailable { background: var(--bg-alt); }
+.sale-detail-page .sale-full-photo { justify-self: center; font-size: 13px; }

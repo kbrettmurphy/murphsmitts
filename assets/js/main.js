@@ -1,3 +1,27 @@
+// Public photo grids: request only tiles near the viewport. Native lazy loading
+// remains the fallback for older browsers; the actual image slot is reserved in CSS.
+const mmVisibleImageObserver = typeof IntersectionObserver === "function"
+  ? new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        mmVisibleImageObserver.unobserve(entry.target);
+        mmStartVisibleImage(entry.target);
+      }
+    }, { rootMargin: "180px 0px" }) : null;
+function mmStartVisibleImage(img) {
+  const src = img.dataset.deferredSrc;
+  if (!src) return;
+  delete img.dataset.deferredSrc;
+  if (mmVisibleImageObserver) img.loading = "eager";
+  img.src = src;
+}
+function mmLoadVisibleImages(root) {
+  root.querySelectorAll("img[data-deferred-src]").forEach(img => {
+    if (mmVisibleImageObserver) mmVisibleImageObserver.observe(img);
+    else mmStartVisibleImage(img);
+  });
+}
+
 // =========================
 // Gallery lightbox (photo viewer)
 // Native-feel viewer, no chrome: focal pinch / trackpad / double-tap zoom,
@@ -624,7 +648,7 @@ if (document.readyState === "loading") {
           data-photos="${escapeHtml(JSON.stringify([photo.url]))}"
           aria-label="Open image: ${escapeHtml(alt)}">
           <img
-            src="${escapeHtml(galleryThumbUrl(photo.url))}"
+            data-deferred-src="${escapeHtml(galleryThumbUrl(photo.url))}"
             data-full-src="${escapeHtml(photo.url)}"
             alt="${escapeHtml(alt)}"
             width="800" height="800"
@@ -633,6 +657,7 @@ if (document.readyState === "loading") {
         </button>
       `;
     }).join("");
+    mmLoadVisibleImages(preview);
   }
 
   async function loadPreview() {
@@ -822,7 +847,8 @@ function initPublicLaceInventory() {
 
   const OUT_OF_STOCK_THRESHOLD = 3;
   const PHOTO_BASE_PATH = "/assets/img/lace/";
-  const PHOTO_EXTENSIONS = [".webp", ".png", ".jpeg", ".jpg"];
+  // Bundled legacy swatches are known at build time, so no network probes.
+  const LEGACY_PHOTOS = new Set(["black", "camel", "carolinablue", "darkbrown", "darkred", "gray", "indiantan", "japantan", "navyblue", "orange", "pink", "red", "royalblue", "yellow"]);
   const FALLBACK_LACE_VALUE = "Discuss lace color after review";
   const LEGACY_PHOTO_SLUGS = new Map([
     ["blue - carolina", "carolinablue"],
@@ -915,33 +941,9 @@ function initPublicLaceInventory() {
     return LEGACY_PHOTO_SLUGS.get(normalized) || slugifyColor(color);
   }
 
-  function loadImage(src) {
-    return new Promise(resolve => {
-      const image = new Image();
-      image.onload = () => resolve(src);
-      image.onerror = () => resolve("");
-      image.src = src;
-    });
-  }
-
-  async function resolvePhotoSource(color, photoUrl) {
-    // Prefer the admin-uploaded photo from the inventory; fall back to the
-    // legacy bundled files at /assets/img/lace/<slug> for older colors.
-    if (photoUrl) {
-      const loaded = await loadImage(photoUrl);
-      if (loaded) return loaded;
-    }
-
+  function legacyPhotoSource(color) {
     const slug = photoSlugForColor(color);
-    if (!slug) return "";
-
-    for (const extension of PHOTO_EXTENSIONS) {
-      const src = `${PHOTO_BASE_PATH}${slug}${extension}`;
-      const loaded = await loadImage(src);
-      if (loaded) return loaded;
-    }
-
-    return "";
+    return LEGACY_PHOTOS.has(slug) ? `${PHOTO_BASE_PATH}${slug}.webp` : "";
   }
 
   function stockState(item) {
@@ -965,9 +967,20 @@ function initPublicLaceInventory() {
     figure.dataset.stockState = status.state;
 
     const image = document.createElement("img");
-    image.src = item.photo;
     image.alt = `${item.label} lace`;
+    image.width = 320;
+    image.height = 320;
     image.loading = "lazy";
+    image.decoding = "async";
+    // Only fetch when the tile is actually displayed. If a variant or uploaded
+    // original is missing, fall back to the existing bundled swatch.
+    const sources = [...new Set([item.photo, item.originalPhoto, item.legacyPhoto].filter(Boolean))];
+    image.dataset.deferredSrc = sources.shift() || "";
+    image.addEventListener("error", () => {
+      const next = sources.shift();
+      if (next) image.src = next;
+      else image.classList.add("lace-photo-unavailable");
+    });
 
     const caption = document.createElement("figcaption");
     caption.className = "lace-label";
@@ -995,6 +1008,7 @@ function initPublicLaceInventory() {
     items.forEach(item => {
       container.appendChild(createLaceSwatch(item));
     });
+    mmLoadVisibleImages(container);
   }
 
   function renderSelect(select, items) {
@@ -1051,7 +1065,7 @@ function initPublicLaceInventory() {
     }
 
     const seen = new Set();
-    const colors = await Promise.all(data.inventory.map(async item => {
+    const colors = data.inventory.map(item => {
       const value = String(item.color || "").trim();
       const normalized = normalizeColor(value);
 
@@ -1061,17 +1075,22 @@ function initPublicLaceInventory() {
 
       seen.add(normalized);
 
-      const photo = await resolvePhotoSource(value, item.photo_url);
+      const legacyPhoto = legacyPhotoSource(value);
+      const originalPhoto = String(item.photo_url || "").trim();
+      const photo = String(item.display_photo_url || "").trim() || originalPhoto || legacyPhoto;
+      // Match the existing visibility policy: items with no configured or
+      // bundled photo are still hidden. A temporary image error no longer
+      // blocks the entire dropdown or hides otherwise valid options.
       if (!photo) return null;
 
       return {
         value,
         normalized,
         label: labelForColor(value),
-        photo,
+        photo, originalPhoto, legacyPhoto,
         quantity: Number(item.quantity_on_hand ?? 0)
       };
-    }));
+    });
 
     return colors
       .filter(Boolean)
@@ -1081,13 +1100,24 @@ function initPublicLaceInventory() {
   getCustomerLaceColors()
     .then(items => {
       renderGrid(servicesGrid, items);
-      renderGrid(contactReference, items);
-      laceSelects.forEach(select => renderSelect(select, items));
+      // Questions and service requests need only text options. Build the
+      // reference grid when the customer opens its disclosure, not on load.
+      const disclosure = contactReference?.closest("details");
+      if (disclosure && !disclosure.open) {
+        const revealReference = () => {
+          if (!disclosure.open) return;
+          disclosure.removeEventListener("toggle", revealReference);
+          renderGrid(contactReference, items);
+        };
+        disclosure.addEventListener("toggle", revealReference);
+      } else renderGrid(contactReference, items);
+      // Include any extra glove forms created while the inventory was fetching.
+      document.querySelectorAll("[data-lace-select]").forEach(select => renderSelect(select, items));
     })
     .catch(() => {
       renderGrid(servicesGrid, []);
       renderGrid(contactReference, []);
-      laceSelects.forEach(select => renderSelect(select, []));
+      document.querySelectorAll("[data-lace-select]").forEach(select => renderSelect(select, []));
     });
 }
 

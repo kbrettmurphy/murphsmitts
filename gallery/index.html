@@ -7,7 +7,7 @@ body_class: inner
 ---
 
 <main class="container page page-under-header gallery-page">
-  <header class="mm-section-intro">
+  <header class="mm-section-intro fx-done">
     <p class="mm-eyebrow">Gallery</p>
     <h1 class="mm-section-title">Glove work from the bench</h1>
     <p class="mm-section-copy">A look at baseball and softball gloves that came in for relacing, cleaning, conditioning, color changes, and targeted repair work.</p>
@@ -20,7 +20,7 @@ body_class: inner
   <div id="gloveSearchResults" class="glove-search-results" hidden></div>
 
   <div id="galleryStatus" class="mm-status-message gallery-status">Loading gallery...</div>
-  <div id="dynamicGallery"></div>
+  <div id="dynamicGallery" aria-busy="true"></div>
 
   <section class="mm-final-cta" aria-labelledby="gallery-cta-title">
     <div class="mm-section-intro">
@@ -52,7 +52,7 @@ body_class: inner
 </main>
 
 <script>
-(() => {
+document.addEventListener("DOMContentLoaded", () => {
   const API_URL = "/api/orders";
 
   const sections = [
@@ -84,52 +84,9 @@ body_class: inner
     return `${sectionLabel} glove photo ${index + 1}`;
   }
 
-  /* Photos in the same album form one glove: a single cover tile with a count
-     badge, all angles inside the lightbox. The album key is the order # for
-     customer work, or a shop-glove group_key for gloves with no order (mine,
-     the kids', ones for sale). Order always wins. Ungrouped photos stay as
-     single tiles. */
-  function groupIntoAlbums(photos, links, covers, groups) {
-    const albums = [];
-    const byKey = new Map();
-    photos.forEach(photo => {
-      const isCover = !!covers[photo.url];
-      const order = links[photo.url] || "";
-      const key = order || (groups && groups[photo.url]) || "";
-      if (key && byKey.has(key)) {
-        const album = byKey.get(key);
-        if (isCover) {
-          album.cover = photo.url;
-          album.photos.unshift(photo.url);
-        } else {
-          album.photos.push(photo.url);
-        }
-        return;
-      }
-      const album = { cover: photo.url, photos: [photo.url], hasCover: isCover, order };
-      if (key) byKey.set(key, album);
-      albums.push(album);
-    });
-    /* Newest work first: sort by order number descending; albums without an
-       order (shop gloves) keep their relative order at the end. */
-    albums.sort((a, b) => {
-      const ao = a.order ? parseInt(a.order, 10) : -1;
-      const bo = b.order ? parseInt(b.order, 10) : -1;
-      return bo - ao;
-    });
-    /* If the flagged cover arrived after other photos it's already handled
-       above; if an earlier photo started the album, demote it when a cover
-       shows up later — the unshift covers ordering, this covers the tile. */
-    return albums;
-  }
-
-  const PREVIEW_COUNT = 5;
-  let galleryData = { gallery: {}, links: {}, covers: {}, groups: {} };
-
-  function albumsFor(key) {
-    const photos = Array.isArray(galleryData.gallery[key]) ? galleryData.gallery[key] : [];
-    return groupIntoAlbums(photos, galleryData.links, galleryData.covers, galleryData.groups);
-  }
+  // The API now returns only public album covers, photo angles and counts.
+  let galleryData = {};
+  function albumsFor(key) { return galleryData[key]?.albums || []; }
 
   function thumbHtml(key, label, album, index) {
     return `
@@ -141,9 +98,9 @@ body_class: inner
         data-photos="${escapeHtml(JSON.stringify(album.photos))}"
         aria-label="Open image: ${escapeHtml(prettyAlt(label, album, index))}">
         <img
-          src="${escapeHtml(galleryThumbUrl(album.cover))}"
+          data-deferred-src="${escapeHtml(galleryThumbUrl(album.cover))}"
           data-full-src="${escapeHtml(album.cover)}"
-          alt="${escapeHtml(prettyAlt(label, album, index))}"
+          alt="${escapeHtml(prettyAlt(label, album, index))}" width="800" height="800"
           loading="lazy"
           decoding="async">
         ${album.photos.length > 1 ? `<span class="gallery-thumb-count" aria-hidden="true">${album.photos.length}</span>` : ""}
@@ -158,15 +115,16 @@ body_class: inner
     sections.forEach(([key, label]) => {
       const albums = albumsFor(key);
       if (!albums.length) return;
-      total += albums.length;
-      const featured = albums.slice(0, PREVIEW_COUNT);
+      const count = galleryData[key]?.total || albums.length;
+      total += count;
+      const featured = albums;
       const section = document.createElement("section");
       section.className = "gallery-group";
       section.id = key;
       section.innerHTML = `
         <div class="gallery-category-head">
           <h2 class="mm-section-title">${escapeHtml(label)}</h2>
-          <a class="gallery-view-all" href="?category=${encodeURIComponent(key)}">View all ${albums.length} &rarr;</a>
+          <a class="gallery-view-all" href="?category=${encodeURIComponent(key)}">View all ${count} &rarr;</a>
         </div>
         <div class="gallery-preview-row" data-gallery-group="${escapeHtml(key)}">
           ${featured.map((album, index) => thumbHtml(key, label, album, index)).join("")}
@@ -174,6 +132,7 @@ body_class: inner
       galleryRoot.appendChild(section);
     });
     if (statusEl) statusEl.textContent = total ? "" : "No gallery photos have been uploaded yet.";
+    mmLoadVisibleImages(galleryRoot);
   }
 
   /* Category view (/gallery/?category=key): every glove in the category as a
@@ -197,6 +156,7 @@ body_class: inner
       </div>`;
     galleryRoot.appendChild(section);
     if (statusEl) statusEl.textContent = albums.length ? "" : "No photos in this category yet.";
+    mmLoadVisibleImages(galleryRoot);
   }
 
   function renderGalleryView() {
@@ -207,28 +167,19 @@ body_class: inner
   
   async function loadGallery() {
     try {
-      const res = await fetch(API_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "text/plain;charset=utf-8"
-        },
-        body: JSON.stringify({
-          action: "listGalleryPhotos"
-        })
-      });
-
+      const cat = (new URLSearchParams(location.search).get("category") || "").trim();
+      const params = sections.some(([k]) => k === cat) ? `?category=${encodeURIComponent(cat)}` : "";
+      const res = await fetch(`/api/public/gallery${params}`, {cache:"no-store"});
       const data = await res.json();
-
-      if (!data.ok) {
-        throw new Error(data.error || "Gallery failed to load.");
-      }
-
-      galleryData = { gallery: data.gallery || {}, links: data.photoLinks || {}, covers: data.photoCovers || {}, groups: data.photoGroups || {} };
+      if (!res.ok || !data.ok) throw new Error(data.error || "Gallery failed to load.");
+      galleryData = data.sections || {};
       renderGalleryView();
     } catch (err) {
       if (statusEl) {
         statusEl.textContent = err.message || "Gallery failed to load.";
       }
+    } finally {
+      galleryRoot.setAttribute("aria-busy", "false");
     }
   }
 
@@ -251,7 +202,7 @@ body_class: inner
               data-gallery-group="glove-search" data-gallery-index="${startIndex + i}"
               data-photos="${escapeHtml(JSON.stringify(g.photos))}"
               aria-label="Open image: ${escapeHtml(g.brandModel || "glove")}">
-              <img src="${escapeHtml(galleryThumbUrl(url))}" data-full-src="${escapeHtml(url)}" alt="${escapeHtml(g.brandModel || "Glove")}" loading="lazy" decoding="async">
+              <img data-deferred-src="${escapeHtml(galleryThumbUrl(url))}" data-full-src="${escapeHtml(url)}" alt="${escapeHtml(g.brandModel || "Glove")}" width="800" height="800" loading="lazy" decoding="async">
               ${g.photos.length > 1 ? `<span class="gallery-thumb-count" aria-hidden="true">${g.photos.length}</span>` : ""}
             </button>
             <figcaption class="glove-search-caption">${escapeHtml([g.brandModel, g.webType, g.laceColors.join("/")].filter(Boolean).join(" · "))}</figcaption>
@@ -279,6 +230,7 @@ body_class: inner
         ${renderSearchCards(gloves, 0)}
       </div>
       <div class="glove-search-more"></div>`;
+    mmLoadVisibleImages(resultsEl);
     renderSearchFooter(data.total ?? gloves.length, !!data.hasMore);
   }
 
@@ -320,6 +272,7 @@ body_class: inner
       const gloves = data.gloves || [];
       resultsEl.querySelector(".glove-search-grid")
         ?.insertAdjacentHTML("beforeend", renderSearchCards(gloves, searchState.shown));
+      mmLoadVisibleImages(resultsEl);
       searchState.shown += gloves.length;
       renderSearchFooter(data.total ?? searchState.shown, !!data.hasMore && gloves.length > 0);
     } catch {
@@ -347,6 +300,6 @@ body_class: inner
     runGloveSearch(preQ);
     searchInput.focus();
   }
-})();
+});
 </script>
 

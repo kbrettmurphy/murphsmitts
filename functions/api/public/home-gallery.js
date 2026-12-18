@@ -31,7 +31,7 @@ function isPhotoName(name) {
     !name.includes("/") && !name.includes("\\");
 }
 
-async function listSection(env, section) {
+export async function listSection(env, section) {
   const names = new Set();
   for (let offset = 0; offset < 5000; offset += PAGE_SIZE) {
     const request = {

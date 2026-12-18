@@ -1,3 +1,5 @@
+import { readDisplayManifest, displayImageUrl } from "../_lib/display-images.js";
+
 export async function onRequest(context) {
   const { env } = context;
 
@@ -17,15 +19,15 @@ export async function onRequest(context) {
       );
     }
 
-    const res = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/lace_inventory?select=color,quantity_on_hand,active,photo_url&active=eq.true`,
-      {
+    const [res, manifest] = await Promise.all([
+      fetch(`${env.SUPABASE_URL}/rest/v1/lace_inventory?select=color,quantity_on_hand,active,photo_url&active=eq.true`, {
         headers: {
           apikey: env.SUPABASE_SERVICE_ROLE_KEY,
           Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
         }
-      }
-    );
+      }),
+      readDisplayManifest(env, "lace")
+    ]);
 
     const text = await res.text();
 
@@ -49,7 +51,10 @@ export async function onRequest(context) {
     return new Response(
       JSON.stringify({
         ok: true,
-        inventory: data
+        inventory: Array.isArray(data) ? data.map(item => ({
+          ...item,
+          display_photo_url: displayImageUrl(env, "lace", item.photo_url, "swatch", manifest)
+        })) : []
       }),
       { status: 200, headers }
     );

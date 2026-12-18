@@ -48,12 +48,12 @@
   function glovePhotos(glove) {
     const photos = Array.isArray(glove?.photos) ? glove.photos : [];
     const urls = photos
-      .map(photo => safeUrl(photo?.url))
-      .filter(Boolean);
+      .map(photo => ({ original: safeUrl(photo?.url), display: safeUrl(photo?.displayUrl) }))
+      .filter(photo => photo.original);
     const primary = safeUrl(glove?.primaryPhoto);
 
     if (!urls.length && primary) {
-      urls.push(primary);
+      urls.push({ original: primary, display: safeUrl(glove?.primaryDisplayPhoto) });
     }
 
     return urls;
@@ -70,18 +70,36 @@
     return Array.isArray(data.gloves) ? data.gloves : [];
   }
 
+  function setSaleImage(img, url, original) {
+    if (!url) return;
+    img.dataset.saleFallback = original && original !== url ? original : "";
+    if (img.getAttribute("src") !== url) img.src = url;
+  }
+
+  function bindSaleImageFallback(img) {
+    img.addEventListener("error", () => {
+      const original = img.dataset.saleFallback;
+      if (!original) return;
+      img.dataset.saleFallback = "";
+      img.src = original;
+    });
+    // An image can fail before a listener is attached to parsed markup.
+    if (img.complete && !img.naturalWidth && img.getAttribute("src") && img.dataset.saleFallback) {
+      const original = img.dataset.saleFallback;
+      img.dataset.saleFallback = "";
+      img.src = original;
+    }
+  }
+
   function initSaleCardImages(root) {
     root.querySelectorAll("[data-sale-hover]").forEach(img => {
       const primary = img.dataset.salePrimary || "";
       const hover = img.dataset.saleHover || primary;
-
-      img.addEventListener("mouseenter", () => {
-        if (hover) img.src = hover;
-      });
-
-      img.addEventListener("mouseleave", () => {
-        if (primary) img.src = primary;
-      });
+      bindSaleImageFallback(img);
+      // Touch users never need a hover download.
+      if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+      img.addEventListener("mouseenter", () => setSaleImage(img, hover, img.dataset.saleHoverOriginal));
+      img.addEventListener("mouseleave", () => setSaleImage(img, primary, img.dataset.salePrimaryOriginal));
     });
   }
 
@@ -98,8 +116,10 @@
     const title = String(glove.title || "Glove for sale").trim();
     const slug = String(glove.slug || "").trim();
     const href = slug ? `/for-sale/glove?slug=${encodeURIComponent(slug)}` : "/for-sale/";
-    const primaryPhoto = safeUrl(glove.primaryPhoto);
-    const hoverPhoto = safeUrl(glove.hoverPhoto) || primaryPhoto;
+    const primaryOriginal = safeUrl(glove.primaryPhoto);
+    const hoverOriginal = safeUrl(glove.hoverPhoto) || primaryOriginal;
+    const primaryPhoto = safeUrl(glove.primaryCardPhoto) || primaryOriginal;
+    const hoverPhoto = safeUrl(glove.hoverCardPhoto) || hoverOriginal;
     const isSold = normalizeStatus(glove.status) === "sold";
     const meta = [glove.brand, glove.model].filter(Boolean).join(" ");
 
@@ -114,7 +134,10 @@
                   src="${escapeHtml(primaryPhoto)}"
                   data-sale-primary="${escapeHtml(primaryPhoto)}"
                   data-sale-hover="${escapeHtml(hoverPhoto)}"
-                  alt="${escapeHtml(title)}"
+                  data-sale-primary-original="${escapeHtml(primaryOriginal)}"
+                  data-sale-hover-original="${escapeHtml(hoverOriginal)}"
+                  data-sale-fallback="${escapeHtml(primaryPhoto === primaryOriginal ? "" : primaryOriginal)}"
+                  alt="${escapeHtml(title)}" width="480" height="480"
                   loading="lazy"
                   decoding="async">`
               : '<div class="sale-photo-placeholder">Photo coming soon</div>'}
@@ -151,6 +174,8 @@
           ${escapeHtml(err.message || "Gloves failed to load.")}
         </div>
       `;
+    } finally {
+      grid.setAttribute("aria-busy", "false");
     }
   }
 
@@ -216,12 +241,14 @@
           <div class="sale-slider" id="saleSlider" aria-label="Glove photos">
             <div class="sale-slider-track" id="saleSliderTrack">
               ${photos.length
-                ? photos.map((url, index) => `
+                ? photos.map((photo, index) => `
                     <div class="sale-slide">
                       <img
-                        src="${escapeHtml(url)}"
+                        ${index === 0 ? `src="${escapeHtml(photo.display || photo.original)}" fetchpriority="high"` : `data-sale-src="${escapeHtml(photo.display || photo.original)}"`}
+                        data-sale-original="${escapeHtml(photo.original)}"
+                        data-sale-fallback="${escapeHtml(photo.display ? photo.original : "")}"
                         alt="${escapeHtml(`${title} photo ${index + 1}`)}"
-                        loading="${index === 0 ? "eager" : "lazy"}"
+                        width="1600" height="1600"
                         decoding="async">
                     </div>
                   `).join("")
@@ -241,6 +268,7 @@
                 `).join("")}
               </div>`
             : ""}
+          ${photos.length && photos.some(photo => photo.display) ? `<a class="mm-link sale-full-photo" id="saleFullPhoto" href="${escapeHtml(photos[0].original)}" target="_blank" rel="noopener noreferrer">Open full-size photo</a>` : ""}
         </div>
 
         <section class="sale-detail-info">
@@ -271,6 +299,7 @@
     const slug = new URLSearchParams(location.search).get("slug");
     if (!slug) {
       container.innerHTML = '<div class="mm-status-message">Glove not found.</div>';
+      container.setAttribute("aria-busy", "false");
       return;
     }
 
@@ -290,6 +319,8 @@
           ${escapeHtml(err.message || "Glove details failed to load.")}
         </div>
       `;
+    } finally {
+      container.setAttribute("aria-busy", "false");
     }
   }
 
@@ -299,7 +330,11 @@
     const dots = Array.from(root.querySelectorAll(".sale-slider-dot"));
     const slideCount = track ? track.children.length : 0;
 
-    if (!slider || !track || slideCount <= 1) return;
+    if (!slider || !track) return;
+    const slideImages = Array.from(track.querySelectorAll("img"));
+    slideImages.forEach(bindSaleImageFallback);
+    const fullPhotoLink = root.querySelector("#saleFullPhoto");
+    if (slideCount <= 1) return;
 
     let current = 0;
     let startX = 0;
@@ -310,6 +345,12 @@
 
     function goToSlide(index) {
       current = Math.max(0, Math.min(slideCount - 1, index));
+      const image = slideImages[current];
+      if (image?.dataset.saleSrc) {
+        setSaleImage(image, image.dataset.saleSrc, image.dataset.saleOriginal);
+        delete image.dataset.saleSrc;
+      }
+      if (fullPhotoLink && image?.dataset.saleOriginal) fullPhotoLink.href = image.dataset.saleOriginal;
       track.style.transform = `translateX(-${current * 100}%)`;
 
       dots.forEach((dot, i) => {

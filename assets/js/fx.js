@@ -129,6 +129,7 @@
   const settle = (el) => el.classList.add("fx-done");
   const targets = all.filter((el) => {
     const skip =
+      el.classList.contains("fx-done") ||
       el.parentElement.closest(".hero, form, .track-timeline, .lightbox") ||
       all.some((other) => other !== el && other.contains(el)); // nested: parent animates
     if (skip) settle(el);

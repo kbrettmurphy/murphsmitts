@@ -7,7 +7,7 @@ body_class: inner for-sale
 ---
 
 <main class="container page page-under-header sale-page sale-detail-page">
-  <div id="gloveDetail">
+  <div id="gloveDetail" aria-busy="true">
     <div class="mm-status-message">Loading glove details...</div>
   </div>
 
@@ -25,4 +25,4 @@ body_class: inner for-sale
   </section>
 </main>
 
-<script src="{{ '/for-sale/for-sale.js' | relative_url }}"></script>
+<script src="{{ '/for-sale/for-sale.js?v=2' | relative_url }}" defer></script>

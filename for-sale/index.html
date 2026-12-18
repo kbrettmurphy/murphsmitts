@@ -8,7 +8,7 @@ body_class: inner for-sale
 
 <main class="container page page-under-header sale-page">
 
-  <header class="sale-hero mm-section-intro">
+  <header class="sale-hero mm-section-intro fx-done">
     <p class="mm-eyebrow">Gloves For Sale</p>
     <h1 class="mm-section-title">Available gloves from the bench</h1>
     <p class="mm-section-copy">A small selection of baseball and softball gloves that have been cleaned, serviced, photographed, and listed with the details I have on hand.</p>
@@ -17,7 +17,7 @@ body_class: inner for-sale
   <section class="sale-section" aria-label="Available gloves">
     <p class="sale-grid-note">Open a listing for more photos, condition notes, price, and the next step to buy or ask a question.</p>
 
-    <div id="saleGloveGrid" class="sale-grid" aria-live="polite">
+    <div id="saleGloveGrid" class="sale-grid" aria-live="polite" aria-busy="true">
       <div class="mm-status-message">Loading gloves...</div>
     </div>
   </section>
@@ -37,4 +37,4 @@ body_class: inner for-sale
 
 </main>
 
-<script src="{{ '/for-sale/for-sale.js' | relative_url }}"></script>
+<script src="{{ '/for-sale/for-sale.js?v=2' | relative_url }}" defer></script>

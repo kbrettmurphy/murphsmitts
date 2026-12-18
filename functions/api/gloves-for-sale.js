@@ -1,3 +1,5 @@
+import { readDisplayManifest, displayImageUrl } from "../_lib/display-images.js";
+
 export async function onRequestGet(context) {
   const { env } = context;
 
@@ -11,10 +13,11 @@ export async function onRequestGet(context) {
       return json({ ok: false, error: "Missing Supabase environment variables." }, 500, headers);
     }
 
-    const glovesResp = await supabaseFetch(
-      env,
-      `/rest/v1/gloves_for_sale?select=*&status=neq.hidden&order=sort_order.asc,created_at.desc`
-    );
+    const [glovesResp, manifest] = await Promise.all([
+      supabaseFetch(env, `/rest/v1/gloves_for_sale?select=*&status=neq.hidden&order=sort_order.asc,created_at.desc`),
+      readDisplayManifest(env, "gloves-for-sale")
+    ]);
+    const variant = (url, kind) => displayImageUrl(env, "gloves-for-sale", url, kind, manifest);
 
     if (!glovesResp.ok) {
       return json({
@@ -73,9 +76,13 @@ export async function onRequestGet(context) {
         featured: glove.featured,
         primaryPhoto: primary ? primary.url : "",
         hoverPhoto: hover ? hover.url : "",
+        primaryCardPhoto: primary ? variant(primary.url, "card") : "",
+        hoverCardPhoto: hover ? variant(hover.url, "card") : "",
+        primaryDisplayPhoto: primary ? variant(primary.url, "detail") : "",
         photos: glovePhotos.map(p => ({
           id: p.id,
           url: p.url,
+          displayUrl: variant(p.url, "detail"),
           isPrimary: p.is_primary,
           isHover: p.is_hover,
           sortOrder: p.sort_order
