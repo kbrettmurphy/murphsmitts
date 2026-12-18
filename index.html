@@ -21,10 +21,13 @@ body_class: home
 
     <figure class="hero-media">
       <picture>
-        <source media="(max-width: 700px)" srcset="{{ '/assets/img/hero-bench-mobile.JPG' | relative_url }}">
+        <source media="(max-width: 700px)" type="image/webp" srcset="{{ '/assets/img/hero-bench-mobile.webp' | relative_url }}" width="749" height="936">
+        <source media="(max-width: 700px)" srcset="{{ '/assets/img/hero-bench-mobile.JPG' | relative_url }}" width="749" height="936">
+        <source type="image/webp" srcset="{{ '/assets/img/hero-wide-bench.webp' | relative_url }}" width="1280" height="720">
         <img
           src="{{ '/assets/img/hero-wide-bench.JPG' | relative_url }}"
           alt="Baseball glove on Murph's Mitt Maintenance workbench"
+          width="1280" height="720"
           decoding="async"
           fetchpriority="high">
       </picture>
@@ -131,8 +134,10 @@ body_class: home
         <p class="mm-section-copy">A few examples from the bench. Every glove comes in with its own wear, shape, and story.</p>
       </div>
 
-      <div id="homeGalleryStatus" class="home-gallery-status">Loading photos...</div>
-      <div id="homeGalleryPreview" class="gallery-strip" data-gallery-group="home-featured"></div>
+      <div class="home-gallery-stage" aria-busy="true">
+        <div id="homeGalleryStatus" class="home-gallery-status" role="status">Loading photos...</div>
+        <div id="homeGalleryPreview" class="gallery-strip" data-gallery-group="home-featured"></div>
+      </div>
 
       <div class="home-actions">
         <a class="mm-link" href="{{ '/gallery/' | relative_url }}">View the full gallery</a>

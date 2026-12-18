@@ -27,7 +27,9 @@
   <meta name="twitter:image" content="{{ social_image | absolute_url }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600&display=swap" rel="stylesheet">
+  <!-- Brand font is supplemental to the system UI font; do not block first paint. -->
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600&display=swap" rel="stylesheet"></noscript>
   <!-- Favicon -->
   <link rel="icon" href="{{ '/assets/img/favicon/favicon.ico' | relative_url }}" sizes="any">
   <link rel="icon" type="image/png" sizes="96x96" href="{{ '/assets/img/favicon/favicon-96x96.png' | relative_url }}">
@@ -49,7 +51,7 @@
 
   {% include footer.html %}
 
-  <script data-cfasync="false" src="{{ '/assets/js/main.js?v=34' | relative_url }}"></script>
+  <script data-cfasync="false" src="{{ '/assets/js/main.js?v=35' | relative_url }}"></script>
   <script data-cfasync="false" src="{{ '/assets/vendor/lenis/lenis.min.js' | relative_url }}"></script>
   <script data-cfasync="false" src="{{ '/assets/js/fx.js?v=1' | relative_url }}"></script>
 </body>

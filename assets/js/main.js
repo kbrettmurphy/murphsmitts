@@ -597,13 +597,7 @@ if (document.readyState === "loading") {
   const status = document.getElementById("homeGalleryStatus");
   if (!preview) return;
 
-  const sections = [
-    ["fielding-gloves", "Fielding glove"],
-    ["catchers-mitts", "Catcher's mitt"],
-    ["first-base-mitts", "First base mitt"],
-    ["custom-color-relaces", "Custom color relace"],
-    ["vintage", "Vintage glove"]
-  ];
+  const stage = preview.closest(".home-gallery-stage");
 
   function escapeHtml(value) {
     return String(value || "")
@@ -613,25 +607,7 @@ if (document.readyState === "loading") {
       .replace(/"/g, "&quot;");
   }
 
-  function shuffle(items) {
-    const result = [...items];
-    for (let i = result.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [result[i], result[j]] = [result[j], result[i]];
-    }
-    return result;
-  }
-
-  function pickPreviewPhotos(gallery) {
-    return sections.flatMap(([key, label]) => {
-      const photos = Array.isArray(gallery[key]) ? gallery[key] : [];
-      return shuffle(photos)
-        .slice(0, 2)
-        .map(photo => ({ ...photo, label }));
-    });
-  }
-
-  // Grid tiles use the pre-made 480px thumbnail; the lightbox gets the full photo.
+  // Tiles use the pre-made thumbnail; the lightbox gets the full photo.
   function galleryThumbUrl(url) {
     return String(url || "").replace("/storage/v1/object/public/gallery/", "/storage/v1/object/public/gallery/_thumbs/");
   }
@@ -651,6 +627,7 @@ if (document.readyState === "loading") {
             src="${escapeHtml(galleryThumbUrl(photo.url))}"
             data-full-src="${escapeHtml(photo.url)}"
             alt="${escapeHtml(alt)}"
+            width="800" height="800"
             loading="lazy"
             decoding="async">
         </button>
@@ -660,20 +637,11 @@ if (document.readyState === "loading") {
 
   async function loadPreview() {
     try {
-      const res = await fetch("/api/orders", {
-        method: "POST",
-        headers: {
-          "Content-Type": "text/plain;charset=utf-8"
-        },
-        body: JSON.stringify({
-          action: "listGalleryPhotos"
-        })
-      });
-
+      const res = await fetch("/api/public/home-gallery", { cache: "no-store" });
       const data = await res.json();
-      if (!data.ok) throw new Error(data.error || "Gallery failed to load.");
+      if (!res.ok || !data.ok) throw new Error(data.error || "Gallery failed to load.");
 
-      const photos = shuffle(pickPreviewPhotos(data.gallery || {}));
+      const photos = Array.isArray(data.photos) ? data.photos : [];
       if (!photos.length) {
         if (status) status.textContent = "Gallery photos are coming soon.";
         return;
@@ -683,6 +651,8 @@ if (document.readyState === "loading") {
       if (status) status.textContent = "";
     } catch {
       if (status) status.textContent = "Gallery preview is unavailable right now.";
+    } finally {
+      if (stage) stage.setAttribute("aria-busy", "false");
     }
   }
 

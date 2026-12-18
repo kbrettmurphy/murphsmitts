@@ -3094,3 +3094,33 @@ html.lenis{ scroll-behavior: auto; }
 @media (max-width: 900px){
   .fx-on .fx-sheet{ border-radius: 20px 20px 0 0; }
 }
+
+
+/* Homepage performance: reserve the art-directed hero's final dimensions
+   before the selected source arrives; preserve existing max-height and crop. */
+body.home .hero-media picture img{
+  height: auto;
+  aspect-ratio: auto 1280 / 720;
+}
+@media (max-width: 700px){
+  body.home .hero-media picture img{ aspect-ratio: auto 749 / 936; }
+}
+/* Keep the recent-work strip's space while its data is loading, matching the
+   existing tile widths (including the mobile motion/photo-wheel treatment). */
+body.home .home-gallery-stage{ position: relative; }
+body.home .home-gallery-stage[aria-busy="true"] #homeGalleryStatus{
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+body.home .home-gallery-stage[aria-busy="true"] #homeGalleryPreview{
+  min-height: calc(clamp(150px, 22vw, 210px) + 8px);
+}
+body.home #homeGalleryPreview .gallery-thumb img{ height: auto; }
+@media (max-width: 480px){
+  body.home .home-gallery-stage[aria-busy="true"] #homeGalleryPreview{
+    min-height: calc(56vw + 8px);
+  }
+  .fx-on body.home .home-gallery-stage[aria-busy="true"] #homeGalleryPreview.fx-wheel{
+    min-height: calc(46vw + 8px);
+  }
+}
